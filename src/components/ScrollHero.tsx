@@ -1,17 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Play, Pause, ArrowDown, ArrowUpRight, MapPin } from 'lucide-react';
 import { BRAND_INFO, HERO_STAGES } from '../data/sriJayamData';
 import { BrandLogo } from './BrandLogo';
 
-gsap.registerPlugin(ScrollTrigger);
+const DESKTOP_FRAMES = 130;
+const MOBILE_FRAMES = 80;
 
-const TOTAL_FRAMES = 130;
-
-function frameUrl(index: number): string {
-  const num = String(Math.min(TOTAL_FRAMES, Math.max(1, index + 1))).padStart(3, '0');
-  return `/frames/frame_${num}.webp`;
+function frameUrl(index: number, isMobile: boolean): string {
+  const max = isMobile ? MOBILE_FRAMES : DESKTOP_FRAMES;
+  const folder = isMobile ? 'frames-mobile' : 'frames';
+  const num = String(Math.min(max, Math.max(1, index + 1))).padStart(3, '0');
+  return `/${folder}/frame_${num}.webp`;
 }
 
 interface ScrollHeroProps {
@@ -21,18 +20,26 @@ interface ScrollHeroProps {
 export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const isMobileRef = useRef(
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
+  const totalFrames = isMobileRef.current ? MOBILE_FRAMES : DESKTOP_FRAMES;
+
   const bitmapsRef = useRef<(ImageBitmap | HTMLImageElement | null)[]>(
-    new Array(TOTAL_FRAMES).fill(null)
+    new Array(DESKTOP_FRAMES).fill(null)
   );
   const targetProgressRef = useRef(0);
   const currentFrameRef = useRef(0);
   const lastDrawnFrameRef = useRef(-1);
+  const autoPlayRef = useRef(false);
 
   const [progress, setProgress] = useState(0);
-  // Auto-play by default on mobile so touch scrolling stays 100% natural with zero scroll-trap
-  const [autoPlay, setAutoPlay] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
+  const [autoPlay, setAutoPlay] = useState(false);
+
+  useEffect(() => {
+    autoPlayRef.current = autoPlay;
+  }, [autoPlay]);
 
   const drawFrame = (frameIndexFloat: number, force = false) => {
     const canvas = canvasRef.current;
@@ -40,17 +47,18 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
-    const desiredIdx = Math.min(TOTAL_FRAMES - 1, Math.max(0, Math.round(frameIndexFloat)));
+    const count = isMobileRef.current ? MOBILE_FRAMES : DESKTOP_FRAMES;
+    const desiredIdx = Math.min(count - 1, Math.max(0, Math.round(frameIndexFloat)));
     if (!force && lastDrawnFrameRef.current === desiredIdx) return;
 
     let source = bitmapsRef.current[desiredIdx];
     if (!source) {
-      for (let offset = 1; offset < TOTAL_FRAMES; offset += 1) {
+      for (let offset = 1; offset < count; offset += 1) {
         if (desiredIdx - offset >= 0 && bitmapsRef.current[desiredIdx - offset]) {
           source = bitmapsRef.current[desiredIdx - offset];
           break;
         }
-        if (desiredIdx + offset < TOTAL_FRAMES && bitmapsRef.current[desiredIdx + offset]) {
+        if (desiredIdx + offset < count && bitmapsRef.current[desiredIdx + offset]) {
           source = bitmapsRef.current[desiredIdx + offset];
           break;
         }
@@ -63,7 +71,7 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
     const srcH = source instanceof ImageBitmap ? source.height : source.naturalHeight;
     if (!srcW || !srcH) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileRef.current ? 1.75 : 2);
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
@@ -86,7 +94,7 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
     const drawW = srcW * scale;
     const drawH = srcH * scale;
     const offsetX = (targetW - drawW) / 2;
-    const offsetY = drawH > targetH ? (targetH - drawH) * 0.22 : (targetH - drawH) / 2;
+    const offsetY = drawH > targetH ? (targetH - drawH) * 0.28 : (targetH - drawH) / 2;
 
     ctx.drawImage(source, offsetX, offsetY, drawW, drawH);
     lastDrawnFrameRef.current = desiredIdx;
@@ -94,10 +102,12 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
 
   useEffect(() => {
     let cancelled = false;
+    const mobile = isMobileRef.current;
+    const count = mobile ? MOBILE_FRAMES : DESKTOP_FRAMES;
 
     const loadSingle = async (idx: number) => {
       if (cancelled) return;
-      const url = frameUrl(idx);
+      const url = frameUrl(idx, mobile);
       try {
         const res = await fetch(url);
         const blob = await res.blob();
@@ -128,16 +138,16 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
     const run = async () => {
       await loadSingle(0);
       const keyframes = Array.from({ length: 14 }, (_, i) =>
-        Math.min(TOTAL_FRAMES - 1, Math.round((i / 13) * (TOTAL_FRAMES - 1)))
+        Math.min(count - 1, Math.round((i / 13) * (count - 1)))
       ).filter((idx) => idx !== 0);
       await Promise.all(keyframes.map(loadSingle));
 
       const rest: number[] = [];
-      for (let i = 1; i < TOTAL_FRAMES; i += 1) {
+      for (let i = 1; i < count; i += 1) {
         if (!keyframes.includes(i)) rest.push(i);
       }
 
-      const batchSize = 18;
+      const batchSize = mobile ? 20 : 18;
       for (let i = 0; i < rest.length; i += batchSize) {
         if (cancelled) break;
         await Promise.all(rest.slice(i, i + batchSize).map(loadSingle));
@@ -155,46 +165,36 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
     };
   }, []);
 
+  // Direct 60/120fps rAF native scroll reader — buttery smooth on mobile touchscreens & desktop
   useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
-
-    const isDesktop = window.innerWidth >= 768;
-    let st: ScrollTrigger | null = null;
-
-    if (isDesktop) {
-      st = ScrollTrigger.create({
-        trigger: section,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: true,
-        onUpdate: (self) => {
-          if (!autoPlay) {
-            targetProgressRef.current = self.progress;
-            setProgress(self.progress);
-          }
-        },
-      });
-    }
-
     const handleResize = () => drawFrame(currentFrameRef.current, true);
     window.addEventListener('resize', handleResize);
 
     let rafId = 0;
     let lastTime = performance.now();
+    let lastReportedPct = -1;
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (autoPlay) {
-        const next = (targetProgressRef.current + dt / 9.2) % 1;
-        targetProgressRef.current = next;
-        setProgress(next);
+      if (autoPlayRef.current) {
+        targetProgressRef.current = (targetProgressRef.current + dt / 8.5) % 1;
+      } else if (sectionRef.current) {
+        const rect = sectionRef.current.getBoundingClientRect();
+        const scrollable = Math.max(1, sectionRef.current.offsetHeight - window.innerHeight);
+        const scrollRatio = Math.min(1, Math.max(0, -rect.top / scrollable));
+        targetProgressRef.current = scrollRatio;
       }
 
-      const desiredFrame = targetProgressRef.current * (TOTAL_FRAMES - 1);
-      const alpha = 1 - Math.exp(-15 * dt);
+      const pctInt = Math.round(targetProgressRef.current * 100);
+      if (pctInt !== lastReportedPct) {
+        lastReportedPct = pctInt;
+        setProgress(targetProgressRef.current);
+      }
+
+      const desiredFrame = targetProgressRef.current * (totalFrames - 1);
+      const alpha = 1 - Math.exp(-18 * dt);
       currentFrameRef.current += (desiredFrame - currentFrameRef.current) * alpha;
       drawFrame(currentFrameRef.current);
 
@@ -206,9 +206,8 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
-      st?.kill();
     };
-  }, [autoPlay]);
+  }, [totalFrames]);
 
   const activeStageIndex = Math.min(
     HERO_STAGES.length - 1,
@@ -220,26 +219,23 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
   const activeStage = HERO_STAGES[activeStageIndex];
 
   const handleStageTap = (seekProgress: number) => {
-    if (window.innerWidth < 768) {
-      setAutoPlay(false);
-      targetProgressRef.current = seekProgress;
-      setProgress(seekProgress);
-      return;
-    }
     setAutoPlay(false);
     const section = sectionRef.current;
     if (!section) return;
-    const scrollable = section.offsetHeight - window.innerHeight;
+    const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
     const top = section.offsetTop + scrollable * seekProgress;
     window.scrollTo({ top, behavior: 'smooth' });
   };
 
   return (
-    /* On mobile: natural single-screen flow (zero sticky scroll trap!). On desktop: 360vh scroll-scrub cinema */
-    <section id="hero-scrub" ref={sectionRef} className="relative md:h-[360vh] bg-white">
-      <div className="md:sticky md:top-0 md:h-[100dvh] w-full pt-14 flex flex-col md:block overflow-hidden bg-white">
-        {/* ================= MOBILE EDITORIAL HEADER ================= */}
-        <div className="md:hidden px-4 pt-4 pb-3.5 bg-white">
+    <section
+      id="hero-scrub"
+      ref={sectionRef}
+      className="relative h-[235svh] md:h-[360vh] bg-white"
+    >
+      <div className="sticky top-14 h-[calc(100svh-56px)] w-full flex flex-col md:block overflow-hidden bg-white">
+        {/* ================= MOBILE COMPACT HEADER ================= */}
+        <div className="md:hidden shrink-0 px-4 pt-2.5 pb-2.5 bg-white border-b border-[#0F3D34]/10">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech uppercase tracking-wider text-[#134E43] font-bold">
               <MapPin className="w-3 h-3 text-[#C8A96A]" />
@@ -249,16 +245,20 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
               From ₹1,999/sq.ft
             </span>
           </div>
-          <h1 className="mt-2 font-display text-[28px] font-extrabold uppercase text-[#0F3D34] leading-[1.04]">
+          <h1 className="mt-1 font-display text-[22px] font-extrabold uppercase text-[#0F3D34] leading-[1.06]">
             {BRAND_INFO.tagline}
           </h1>
-          <p className="mt-1.5 text-xs text-neutral-600 leading-relaxed">
-            {BRAND_INFO.subTagline} · Vastu-planned homes &amp; turnkey builds.
-          </p>
+          {/* Live Scroll Progress Rail on Mobile */}
+          <div className="mt-2 h-[3px] w-full bg-[#0F3D34]/10 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-[#0F3D34] to-[#C8A96A]"
+              style={{ width: `${Math.max(4, progress * 100)}%` }}
+            />
+          </div>
         </div>
 
-        {/* ================= VILLA TIME-LAPSE CANVAS (Crisp 4:3 on mobile, 100% full screen on desktop) ================= */}
-        <div className="relative w-full aspect-[4/3] md:aspect-auto md:h-full">
+        {/* ================= FULL-WIDTH VILLA SCROLL-SCRUB CANVAS ================= */}
+        <div className="relative flex-1 min-h-0 md:w-full md:h-full">
           <canvas
             ref={canvasRef}
             className="absolute inset-0 w-full h-full block"
@@ -339,8 +339,8 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
           </div>
         </div>
 
-        {/* ================= MOBILE STAGE SWITCHER & CTA (No Sticky Lock!) ================= */}
-        <div className="md:hidden bg-[#F7F6F1] border-t border-b border-[#0F3D34]/12 px-4 py-4 space-y-3">
+        {/* ================= MOBILE LIVE STAGE & CONTROLS DOCK ================= */}
+        <div className="md:hidden shrink-0 bg-[#F7F6F1] border-t border-[#0F3D34]/12 px-4 py-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="font-mono-tech text-[10px] font-bold bg-[#0F3D34] text-[#C8A96A] px-2 py-0.5 rounded-full">
@@ -350,23 +350,10 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
                 {activeStage.title}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setAutoPlay((v) => !v)}
-              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white border border-[#0F3D34]/15 px-3 py-1 text-[11px] font-semibold text-[#0F3D34] cursor-pointer"
-            >
-              {autoPlay ? (
-                <>
-                  <Pause className="w-3 h-3" />
-                  <span>Pause</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-3 h-3 fill-current text-[#134E43]" />
-                  <span>Play</span>
-                </>
-              )}
-            </button>
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech uppercase text-[#134E43] font-semibold shrink-0">
+              <ArrowDown className="w-3 h-3 animate-bounce text-[#C8A96A]" />
+              Scroll
+            </span>
           </div>
 
           <div className="grid grid-cols-4 gap-1.5">
@@ -377,14 +364,14 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
                   key={stage.id}
                   type="button"
                   onClick={() => handleStageTap(stage.seekProgress)}
-                  className={`py-1.5 px-1 rounded-xl text-center transition-colors cursor-pointer border ${
+                  className={`py-1.5 px-1 rounded-lg text-center transition-colors cursor-pointer border ${
                     isActive
                       ? 'bg-[#0F3D34] text-white border-[#0F3D34]'
                       : 'bg-white text-[#121816]/75 border-[#0F3D34]/10'
                   }`}
                 >
                   <div className="font-mono-tech text-[10px] font-bold">{stage.code}</div>
-                  <div className="text-[10px] font-medium truncate">
+                  <div className="text-[9.5px] font-medium truncate">
                     {stage.title.split(' ')[0]}
                   </div>
                 </button>
@@ -392,14 +379,33 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenQuote}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F3D34] text-white py-3 text-xs font-bold shadow-sm cursor-pointer"
-          >
-            <span>Get Free Site Estimate</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-[#C8A96A]" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenQuote}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F3D34] text-white py-2.5 text-xs font-bold shadow-sm cursor-pointer"
+            >
+              <span>Get Free Site Estimate</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#C8A96A]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoPlay((v) => !v)}
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white border border-[#0F3D34]/15 px-3.5 py-2.5 text-xs font-semibold text-[#0F3D34] cursor-pointer"
+            >
+              {autoPlay ? (
+                <>
+                  <Pause className="w-3.5 h-3.5" />
+                  <span>Pause</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5 fill-current text-[#134E43]" />
+                  <span>Play</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </section>
