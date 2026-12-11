@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.vite/
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# Raw source & reference files (processed assets are committed in public/)
+inro_video.mp4
+refernce_video.mp4
+Sri Jayam Builders.pdf
+public/intro.mp4
+clour.jpeg
+theme.jpeg
+logo.png
