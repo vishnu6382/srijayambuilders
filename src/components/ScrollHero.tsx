@@ -29,7 +29,10 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
   const lastDrawnFrameRef = useRef(-1);
 
   const [progress, setProgress] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(false);
+  // Auto-play by default on mobile so touch scrolling stays 100% natural with zero scroll-trap
+  const [autoPlay, setAutoPlay] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
 
   const drawFrame = (frameIndexFloat: number, force = false) => {
     const canvas = canvasRef.current;
@@ -78,7 +81,7 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, targetW, targetH);
 
-    // 100% full-width edge-to-edge cover with top-biased framing so the 3rd-floor roof is never clipped
+    // Edge-to-edge cover centered cleanly on the 3-story villa
     const scale = Math.max(targetW / srcW, targetH / srcH);
     const drawW = srcW * scale;
     const drawH = srcH * scale;
@@ -156,18 +159,23 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
     const section = sectionRef.current;
     if (!section) return;
 
-    const st = ScrollTrigger.create({
-      trigger: section,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: true,
-      onUpdate: (self) => {
-        if (!autoPlay) {
-          targetProgressRef.current = self.progress;
-          setProgress(self.progress);
-        }
-      },
-    });
+    const isDesktop = window.innerWidth >= 768;
+    let st: ScrollTrigger | null = null;
+
+    if (isDesktop) {
+      st = ScrollTrigger.create({
+        trigger: section,
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: true,
+        onUpdate: (self) => {
+          if (!autoPlay) {
+            targetProgressRef.current = self.progress;
+            setProgress(self.progress);
+          }
+        },
+      });
+    }
 
     const handleResize = () => drawFrame(currentFrameRef.current, true);
     window.addEventListener('resize', handleResize);
@@ -198,7 +206,7 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
-      st.kill();
+      st?.kill();
     };
   }, [autoPlay]);
 
@@ -211,11 +219,27 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
   );
   const activeStage = HERO_STAGES[activeStageIndex];
 
+  const handleStageTap = (seekProgress: number) => {
+    if (window.innerWidth < 768) {
+      setAutoPlay(false);
+      targetProgressRef.current = seekProgress;
+      setProgress(seekProgress);
+      return;
+    }
+    setAutoPlay(false);
+    const section = sectionRef.current;
+    if (!section) return;
+    const scrollable = section.offsetHeight - window.innerHeight;
+    const top = section.offsetTop + scrollable * seekProgress;
+    window.scrollTo({ top, behavior: 'smooth' });
+  };
+
   return (
-    <section id="hero-scrub" ref={sectionRef} className="relative h-[260vh] md:h-[360vh] bg-white">
-      <div className="sticky top-0 h-[100dvh] w-full pt-14 flex flex-col md:block overflow-hidden bg-white">
-        {/* ================= MOBILE TOP HEADER WITH LOGO ================= */}
-        <div className="md:hidden shrink-0 px-4 pt-3 pb-3 bg-white border-b border-[#0F3D34]/10">
+    /* On mobile: natural single-screen flow (zero sticky scroll trap!). On desktop: 360vh scroll-scrub cinema */
+    <section id="hero-scrub" ref={sectionRef} className="relative md:h-[360vh] bg-white">
+      <div className="md:sticky md:top-0 md:h-[100dvh] w-full pt-14 flex flex-col md:block overflow-hidden bg-white">
+        {/* ================= MOBILE EDITORIAL HEADER ================= */}
+        <div className="md:hidden px-4 pt-4 pb-3.5 bg-white">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech uppercase tracking-wider text-[#134E43] font-bold">
               <MapPin className="w-3 h-3 text-[#C8A96A]" />
@@ -225,25 +249,24 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
               From ₹1,999/sq.ft
             </span>
           </div>
-          <h1 className="mt-1.5 font-display text-2xl font-extrabold uppercase text-[#0F3D34] leading-[1.06]">
+          <h1 className="mt-2 font-display text-[28px] font-extrabold uppercase text-[#0F3D34] leading-[1.04]">
             {BRAND_INFO.tagline}
           </h1>
-          <p className="mt-1 text-xs text-neutral-600 line-clamp-1">
-            {BRAND_INFO.subTagline} · {activeStage.title}
+          <p className="mt-1.5 text-xs text-neutral-600 leading-relaxed">
+            {BRAND_INFO.subTagline} · Vastu-planned homes &amp; turnkey builds.
           </p>
         </div>
 
-        {/* ================= FULL-WIDTH 100% EDGE-TO-EDGE VILLA STAGE ================= */}
-        <div className="relative flex-1 min-h-[260px] md:w-full md:h-full">
+        {/* ================= VILLA TIME-LAPSE CANVAS (Crisp 4:3 on mobile, 100% full screen on desktop) ================= */}
+        <div className="relative w-full aspect-[4/3] md:aspect-auto md:h-full">
           <canvas
             ref={canvasRef}
             className="absolute inset-0 w-full h-full block"
             aria-label="Full-screen construction time-lapse of Sri Jayam Builders modern villa"
           />
 
-          {/* Desktop Centered Top-Sky Brand Crest (Sits neatly in sky above roofline — zero split wall!) */}
+          {/* Desktop Top-Sky Brand Crest */}
           <div className="hidden md:flex absolute top-3 inset-x-6 z-20 items-start justify-between pointer-events-none">
-            {/* Left subtle location pill */}
             <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white/88 backdrop-blur-md border border-[#0F3D34]/12 px-3.5 py-1.5 shadow-sm">
               <MapPin className="w-3.5 h-3.5 text-[#C8A96A]" />
               <span className="font-mono-tech text-[11px] font-semibold text-[#0F3D34]">
@@ -251,7 +274,6 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
               </span>
             </div>
 
-            {/* Center Sri Jayam Builders Logo Crest + Headline (PDF Page 1 inspired!) */}
             <div className="pointer-events-auto flex flex-col items-center text-center rounded-2xl bg-white/86 backdrop-blur-md border border-[#0F3D34]/12 px-7 py-2.5 shadow-[0_10px_35px_rgba(15,61,52,0.10)]">
               <BrandLogo variant="dark" compact />
               <h1 className="mt-1 font-display text-xl lg:text-2xl font-extrabold uppercase tracking-tight text-[#0F3D34] leading-none">
@@ -262,7 +284,6 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
               </div>
             </div>
 
-            {/* Right starting price badge (cleanly balances top-right sky) */}
             <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#0F3D34]/92 backdrop-blur-md border border-white/15 px-3.5 py-1.5 shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-[#C8A96A]" />
               <span className="font-mono-tech text-[11px] font-bold text-white">
@@ -271,7 +292,7 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
             </div>
           </div>
 
-          {/* Desktop Bottom Corner Actions (Sitting neatly on the grass lawn edges, house completely open) */}
+          {/* Desktop Bottom Actions */}
           <div className="hidden md:flex absolute inset-x-6 bottom-4 z-20 items-center justify-between pointer-events-none">
             <div className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full bg-white/92 backdrop-blur-md border border-[#0F3D34]/12 px-4 py-2 shadow-lg">
               <span className="font-mono-tech text-[10px] font-bold bg-[#0F3D34] text-[#C8A96A] px-2 py-0.5 rounded-full">
@@ -318,32 +339,66 @@ export const ScrollHero: React.FC<ScrollHeroProps> = ({ onOpenQuote }) => {
           </div>
         </div>
 
-        {/* ================= MOBILE BOTTOM BAR ================= */}
-        <div className="md:hidden shrink-0 bg-[#F7F6F1] border-t border-[#0F3D34]/12 px-4 py-3 flex items-center gap-2">
+        {/* ================= MOBILE STAGE SWITCHER & CTA (No Sticky Lock!) ================= */}
+        <div className="md:hidden bg-[#F7F6F1] border-t border-b border-[#0F3D34]/12 px-4 py-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono-tech text-[10px] font-bold bg-[#0F3D34] text-[#C8A96A] px-2 py-0.5 rounded-full">
+                {activeStage.code}
+              </span>
+              <span className="font-display text-sm font-bold uppercase text-[#0F3D34] truncate">
+                {activeStage.title}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAutoPlay((v) => !v)}
+              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white border border-[#0F3D34]/15 px-3 py-1 text-[11px] font-semibold text-[#0F3D34] cursor-pointer"
+            >
+              {autoPlay ? (
+                <>
+                  <Pause className="w-3 h-3" />
+                  <span>Pause</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3 h-3 fill-current text-[#134E43]" />
+                  <span>Play</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5">
+            {HERO_STAGES.map((stage, idx) => {
+              const isActive = idx === activeStageIndex;
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  onClick={() => handleStageTap(stage.seekProgress)}
+                  className={`py-1.5 px-1 rounded-xl text-center transition-colors cursor-pointer border ${
+                    isActive
+                      ? 'bg-[#0F3D34] text-white border-[#0F3D34]'
+                      : 'bg-white text-[#121816]/75 border-[#0F3D34]/10'
+                  }`}
+                >
+                  <div className="font-mono-tech text-[10px] font-bold">{stage.code}</div>
+                  <div className="text-[10px] font-medium truncate">
+                    {stage.title.split(' ')[0]}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
           <button
             type="button"
             onClick={onOpenQuote}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F3D34] text-white py-2.5 text-xs font-bold shadow-sm cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F3D34] text-white py-3 text-xs font-bold shadow-sm cursor-pointer"
           >
             <span>Get Free Site Estimate</span>
             <ArrowUpRight className="w-3.5 h-3.5 text-[#C8A96A]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAutoPlay((v) => !v)}
-            className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white border border-[#0F3D34]/15 px-3.5 py-2.5 text-xs font-semibold text-[#0F3D34] shadow-xs cursor-pointer"
-          >
-            {autoPlay ? (
-              <>
-                <Pause className="w-3.5 h-3.5" />
-                <span>Pause</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5 fill-current text-[#134E43]" />
-                <span>Play</span>
-              </>
-            )}
           </button>
         </div>
       </div>

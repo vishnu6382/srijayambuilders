@@ -315,7 +315,52 @@ export const ConfiguratorAndPackages: React.FC<ConfiguratorAndPackagesProps> = (
             </div>
           </div>
 
-          <div className="rounded-3xl bg-white border border-[#0F3D34]/12 shadow-sm overflow-hidden">
+          {/* Mobile Clean Single-Tier Spec List (Zero horizontal table scroll on mobile!) */}
+          <div className="md:hidden space-y-4">
+            <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F7F6F1] p-1.5 border border-[#0F3D34]/12">
+              {PACKAGES.map((pkg) => {
+                const active = pkg.id === selectedPkgId;
+                return (
+                  <button
+                    key={pkg.id}
+                    type="button"
+                    onClick={() => setSelectedPkgId(pkg.id)}
+                    className={`rounded-xl py-2.5 px-2 text-center transition-colors cursor-pointer ${
+                      active ? 'bg-[#0F3D34] text-white shadow-sm' : 'text-[#121816]'
+                    }`}
+                  >
+                    <div className="font-display text-xs font-bold">{pkg.name}</div>
+                    <div className="font-mono-tech text-[11px] font-bold mt-0.5">
+                      ₹{pkg.pricePerSqFt.toLocaleString('en-IN')}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rounded-2xl bg-white border border-[#0F3D34]/12 divide-y divide-[#0F3D34]/10">
+              {filteredSpecs.map((row) => (
+                <div key={row.item} className="p-3.5 flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#0F3D34]">{row.item}</span>
+                    <span className="font-mono-tech text-[9px] uppercase text-neutral-400">
+                      {row.category}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#121816] font-medium">
+                    {selectedPkgId === 'basic'
+                      ? row.basic
+                      : selectedPkgId === 'standard'
+                      ? row.standard
+                      : row.premium}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Desktop Full 3-Column Comparison Matrix */}
+          <div className="hidden md:block rounded-3xl bg-white border border-[#0F3D34]/12 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[740px] text-left border-collapse">
                 <thead>

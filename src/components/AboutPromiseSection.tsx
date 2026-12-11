@@ -319,7 +319,7 @@ export const AboutPromiseSection: React.FC<AboutPromiseSectionProps> = ({ onOpen
                   transition={{ duration: 0.35, ease: 'easeOut' }}
                   className="space-y-6"
                 >
-                  <div className="relative aspect-[16/9] rounded-3xl overflow-hidden shadow-[0_25px_70px_rgba(0,0,0,0.35)] border border-white/15">
+                  <div className="relative aspect-[16/10] sm:aspect-[16/9] rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_25px_70px_rgba(0,0,0,0.35)] border border-white/15">
                     <motion.img
                       key={activeVisual.image}
                       src={activeVisual.image}
@@ -330,13 +330,13 @@ export const AboutPromiseSection: React.FC<AboutPromiseSectionProps> = ({ onOpen
                       className="w-full h-full object-cover"
                     />
                     <div
-                      className="absolute inset-0 pointer-events-none"
+                      className="hidden sm:block absolute inset-0 pointer-events-none"
                       style={{
                         background:
                           'linear-gradient(180deg, rgba(15,61,52,0) 48%, rgba(9,36,31,0.88) 100%)',
                       }}
                     />
-                    <div className="absolute inset-x-5 bottom-5 flex flex-wrap items-end justify-between gap-3">
+                    <div className="hidden sm:flex absolute inset-x-5 bottom-5 flex-wrap items-end justify-between gap-3">
                       <div>
                         <span className="font-mono-tech text-[10px] uppercase tracking-[0.25em] text-[#C8A96A] font-bold">
                           {activeVisual.number} · {activeVisual.subtitle}
@@ -354,6 +354,26 @@ export const AboutPromiseSection: React.FC<AboutPromiseSectionProps> = ({ onOpen
                         <ArrowUpRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                  </div>
+
+                  {/* Mobile clean title & CTA below photo so photo stays 100% unobstructed */}
+                  <div className="sm:hidden flex items-start justify-between gap-3 pt-1">
+                    <div>
+                      <span className="font-mono-tech text-[10px] uppercase tracking-[0.22em] text-[#C8A96A] font-bold">
+                        {activeVisual.number} · {activeVisual.subtitle}
+                      </span>
+                      <h3 className="font-display text-2xl font-extrabold uppercase text-white mt-0.5">
+                        {activeVisual.title}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenQuote(activeVisual.title)}
+                      className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#C8A96A] text-[#0F3D34] px-3.5 py-2 text-xs font-bold cursor-pointer"
+                    >
+                      <span>Enquire</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1">

@@ -641,6 +641,7 @@ export const Villa3DExplorer: React.FC = () => {
 
               <OrbitControls
                 enablePan={false}
+                enableZoom={typeof window !== 'undefined' && window.innerWidth >= 768}
                 minDistance={5.2}
                 maxDistance={14}
                 maxPolarAngle={Math.PI / 2 - 0.06}
